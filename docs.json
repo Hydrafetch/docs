@@ -135,7 +135,9 @@
               "blueprints/local-business-directory",
               "blueprints/lead-enrichment",
               "blueprints/match-a-customer-brand",
-              "blueprints/directory-logos"
+              "blueprints/directory-logos",
+              "blueprints/track-hiring",
+              "blueprints/follow-company-news"
             ]
           }
         ]

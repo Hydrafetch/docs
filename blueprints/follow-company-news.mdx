@@ -1,0 +1,123 @@
+---
+title: "Follow news on a company or topic"
+description: "Get recent articles about a company or a topic, newest first, read the ones that matter in full, and be told when something new appears."
+---
+
+<Note>
+  **Have an agent build it.** Copy the brief below into Claude Code, Cursor, or any coding agent with access to your project. It states the calls, the questions worth asking you first, and the mistakes to avoid.
+</Note>
+
+<Accordion title="Agent brief">
+```text
+Implement this blueprint in my project:
+https://docs.hydrafetch.com/blueprints/follow-company-news
+
+Read that page, inspect this project's stack, then build the flow end to end.
+
+Build a news follow for a list of companies or topics using the Hydrafetch API.
+
+POST /v1/web/news with {query, timeRange, limit, includeDomains, excludeDomains, country, scrapeResults} returns recent articles, newest first, each with title, url, source, publishedAt and snippet. Set scrapeResults to true to get each article back as clean markdown in data.markdown. timeRange is hour, day, week or month.
+
+Ask me before writing code:
+- Which companies or topics, and how is each one worded as a query?
+- How often should each be checked, and how quickly does a new article need to reach someone?
+- Which outlets count? That becomes includeDomains or excludeDomains.
+- Do we need the full article text, or is the headline, outlet and date enough?
+- Where do new articles go: a feed, a digest, a record in the CRM?
+
+Keep every article URL already seen and report only new ones. Deduplicate by URL after stripping tracking parameters, and group articles about the same event, since one announcement is carried by many outlets.
+
+Notes: authenticate with the X-API-Key header. A news search costs 1 credit, plus 1 for each article read with scrapeResults, and nothing when no article is found. Match timeRange to the schedule: a daily job should ask for the last day. Keep the API key on the server and never ship it in client code.
+```
+</Accordion>
+
+You follow a set of companies: customers, competitors, a portfolio, a market. What you need is to hear when one of them raises money, ships something, hires a chief executive or ends up in the news for a worse reason, without anyone searching for each name every morning.
+
+One call returns the recent coverage for a query. Run it on a schedule, keep what you have already seen, and what is left is the news.
+
+## The pipeline
+
+### 1. Ask for the recent articles
+
+```bash
+curl -X POST https://api.hydrafetch.com/v1/web/news \
+  -H "X-API-Key: $HYDRAFETCH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "Acme funding round",
+    "timeRange": "week",
+    "limit": 10
+  }'
+```
+
+Each article comes back with its title, address, outlet, publish time and a snippet, newest first. `status` is `ok` when articles were found and `no_results` when none matched in the window, which costs nothing.
+
+### 2. Read the ones that matter in full
+
+A headline tells you something happened. Set `scrapeResults` and each article also comes back as clean markdown, ready to summarise or to pull facts from:
+
+```bash
+curl -X POST https://api.hydrafetch.com/v1/web/news \
+  -H "X-API-Key: $HYDRAFETCH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "Acme funding round",
+    "timeRange": "week",
+    "limit": 5,
+    "scrapeResults": true
+  }'
+```
+
+Reading every result costs a credit each, so decide from the headline first when the list is long: search without `scrapeResults`, pick the articles worth reading, and [Scrape](/endpoints/scrape) only those.
+
+### 3. Keep only what is new
+
+Store the address of every article you have reported. On each run, drop the ones you have seen and pass on the rest. This one step is what turns a search into a feed.
+
+### 4. Run it on a schedule that matches the window
+
+Match `timeRange` to how often you run. A daily job asks for the last `day`, an hourly one for the last `hour`. Asking a daily job for a `month` returns the same articles thirty times and leaves the deduplication to do all the work.
+
+## Wording the query
+
+The query is most of the result.
+
+**Name the company and the event.** `Acme` alone returns everything that mentions the word. `Acme acquisition` or `Acme chief executive` returns the story you are watching for.
+
+**Run several narrow queries, not one broad one.** Funding, leadership, launches and legal trouble are different searches. Four narrow queries cost four credits and each answer is clean.
+
+**Common names need help.** A company whose name is an ordinary word shares it with everything else that uses the word. Add the industry or a product name to the query, or restrict the outlets.
+
+## Choosing the outlets
+
+`includeDomains` keeps a search to the publications you name, up to 15, and `excludeDomains` drops the ones you do not want. Press release wires repeat the company's own words and are usually the first thing to exclude from a list meant to carry reporting.
+
+`country` leans results toward one country's edition, for a company whose coverage is mostly in one market.
+
+## One event, many articles
+
+A funding round is one event and thirty articles. Reported one by one, that is an alert storm.
+
+Group before you alert. Articles about the same event share a date and most of their headline words, and the simplest grouping that works is the company plus the day. Report the event once, with the outlet you trust most first and the rest as a count.
+
+## Let a monitor do the watching
+
+If you would prefer not to run the schedule and the seen-list yourself, a [monitor](/endpoints/monitors) with a search target does both: it runs a web search on a schedule and reports results it has never returned before, by webhook or daily email. Give it a goal in plain words, such as "Acme announces funding or an acquisition", and only matching results alert you.
+
+A monitor runs a web search, not a news search, so it finds any new page that ranks for the query, including blog posts and filings. Use the news endpoint when you need the outlet and the publish time on every result. Monitors are available on paid plans.
+
+## What it costs
+
+A news search costs 1 credit, plus 1 for each article read with `scrapeResults`. A search that finds nothing is free.
+
+Following 50 companies daily with one query each is 50 credits a day, and less on quiet days.
+
+## What to watch for
+
+Strip tracking parameters from an address before you compare it with what you have seen. The same article is shared with several query strings, and each would count as new.
+
+`publishedAt` is exact when the listing gives a time. Some listings only say how long ago an article appeared, and then the time is worked out from that, so do not rely on it to the minute.
+
+An empty result is an answer. A day with no articles about a company is normal, and the job should record it as checked, not as failed.
+
+Do not let a headline stand in for the article. A summary written from a snippet repeats whatever the headline claimed. Read the article before stating a fact from it.

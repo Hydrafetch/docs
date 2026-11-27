@@ -1,0 +1,115 @@
+---
+title: "Track who is hiring"
+description: "Find every company hiring for a role, and see what a list of companies opened and closed since a date, from an index of open jobs."
+---
+
+<Note>
+  **Have an agent build it.** Copy the brief below into Claude Code, Cursor, or any coding agent with access to your project. It states the calls, the questions worth asking you first, and the mistakes to avoid.
+</Note>
+
+<Accordion title="Agent brief">
+```text
+Implement this blueprint in my project:
+https://docs.hydrafetch.com/blueprints/track-hiring
+
+Read that page, inspect this project's stack, then build the flow end to end.
+
+Build a hiring signal pipeline using the Hydrafetch jobs index.
+
+Two calls. POST /v1/web/index/jobs/search with {query, location, remoteOnly, postedWithinDays, limit} finds open jobs by the words in the title, newest first. POST /v1/web/index/jobs/changes with {domains, since} reports, for up to 25 company websites, what is open now and what opened and closed since a date, by department, seniority and location.
+
+Ask me before writing code:
+- Are we looking for roles across the market, watching a fixed list of companies, or both?
+- Which titles and locations matter, and what counts as a signal: a first hire in a function, a burst of openings, a senior role closing?
+- Where do the results go: a CRM field, a table, a weekly digest?
+- How often should the list be re-checked? Companies are re-read every two to seven days, so daily is the most that is useful.
+
+The search returns title, company, domain, board, department, location, remote, employmentType, postedAt, firstSeenAt, url, applyUrl and pay when the employer publishes it. Changes return totals {open, opened, closed}, byDepartment, bySeniority, byLocation, and the opened and closed postings themselves.
+
+Store the since date of each run and pass it to the next one, so each run reports only what is new. Key companies by domain, not by name. Treat a company missing from the changes response as not tracked yet, not as a company with no jobs.
+
+Notes: authenticate with the X-API-Key header. Search costs 1 credit per 10 jobs returned and nothing when no job matches. Changes cost 1 credit per company we have jobs for, and a company we do not track is free. Keep the API key on the server and never ship it in client code.
+```
+</Accordion>
+
+A careers page is a plan published early. A company that opens five platform engineering roles is building something, one that posts its first sales hire in Germany is entering a market, and one whose senior roles all close in a month has either filled them or stopped.
+
+Reading that by hand means visiting every careers page on a schedule. The jobs index does the visiting, so you ask it two questions: who is hiring for this, and what changed at these companies.
+
+## The pipeline
+
+### 1. Find everyone hiring for a role
+
+```bash
+curl -X POST https://api.hydrafetch.com/v1/web/index/jobs/search \
+  -H "X-API-Key: $HYDRAFETCH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "data engineer",
+    "location": "Berlin",
+    "postedWithinDays": 14,
+    "limit": 50
+  }'
+```
+
+Each job comes back with the company, its website, the location, when it was posted, a link to the employer's own posting, and the pay range when the employer publishes one. Results are newest first.
+
+`query` matches words in the job title, and every word must appear. Search for the role, not the sentence: `data engineer` finds "Senior Data Engineer, Platform", and adding more words only narrows it.
+
+### 2. Turn the jobs into a list of companies
+
+The search returns jobs, and what you usually want is companies. Group the results by `domain`, count the jobs for each, and keep the most recent `postedAt`. Five openings for one role at one company is a different signal from one.
+
+### 3. Ask what changed at the companies you care about
+
+```bash
+curl -X POST https://api.hydrafetch.com/v1/web/index/jobs/changes \
+  -H "X-API-Key: $HYDRAFETCH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "domains": ["acme.com", "example.com"],
+    "since": "2026-11-01T00:00:00Z"
+  }'
+```
+
+For each company you get what is open now, and what opened and closed since the date, broken down by department, seniority and location, with the postings themselves. Send up to 25 companies in one call.
+
+### 4. Re-run it from where the last run stopped
+
+Store the time of each run and pass it as `since` on the next. Each run then reports only what is new, and the output can go straight into a digest or onto a record without comparing snapshots yourself.
+
+## Reading the signal
+
+A count is rarely the signal. What moved usually is.
+
+**A new function.** The first role in a department that had none, such as a first security hire or a first role in a new country, says more than ten more engineers at an engineering company.
+
+**Seniority.** A director or VP opening comes before the team beneath it. `bySeniority` separates those from the volume of junior roles.
+
+**Closures.** A role that closes was filled or cancelled, and the index cannot tell you which. A cluster of closures with no new openings is worth a look. One closure is not.
+
+**Location.** `byLocation` shows where a company is growing, which is often the earliest public sign of a new office or market.
+
+## How fresh it is
+
+Each company is re-read every two to seven days, more often when it has more open jobs. A change shows up within that company's refresh interval, and `lastReadAt` says when we last read it.
+
+That sets the useful schedule. Checking hourly returns the same answer at the same price, so run it daily at most, and weekly for a long list.
+
+## What it costs
+
+A search costs 1 credit per 10 jobs returned, and nothing when no job matches. Hiring changes cost 1 credit per company we have jobs for.
+
+Watching 200 companies weekly is 200 credits a week. A search for one role in one city, at 50 results, is 5.
+
+## What to watch for
+
+A company missing from the changes response is one we do not track yet, not one with no jobs. It costs nothing, and it must not be recorded as "not hiring".
+
+Key everything by `domain`. Company names repeat across countries and are written several ways, and the website is the one stable identifier in the response.
+
+Titles are written by employers, so the same role appears under many names. Search for the two or three common wordings and merge the results by job `url`.
+
+`pay` is present only when the employer publishes it. Treat a missing range as unknown, never as zero.
+
+To read the careers page of a company we do not track yet, use [Scrape](/endpoints/scrape) on that page instead.
