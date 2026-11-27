@@ -41,9 +41,9 @@ Hydrafetch is built for the second problem as much as the first. Every response 
 
 ### 1. Connect over MCP
 
-The fastest route is no code at all. Point an MCP client at our server and the agent gets scrape, search, crawl, extract, brand, and the rest as tools it can call.
+The fastest route is no code at all. Point an MCP client at our server and the agent gets scrape, search, crawl, extract, brand, jobs search, monitors and the rest as tools it can call. The [integrations page](https://hydrafetch.com/integrations/) has the setup for each client.
 
-MCP authenticates with a Bearer token, unlike the REST API which uses `X-API-Key`.
+Most clients connect by signing in to Hydrafetch in the browser. A client that takes a header instead sends your API key as a Bearer token, unlike the REST API which uses `X-API-Key`.
 
 ### 2. Or wire the two calls yourself
 
