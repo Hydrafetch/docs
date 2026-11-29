@@ -1,12 +1,12 @@
 ---
 title: "Jobs API: search open jobs and track hiring"
 sidebarTitle: "Jobs"
-description: "Search open jobs collected from company career sites by title, location and date, and see what changed in a company's hiring since a date you choose."
+description: "Search open jobs collected from company career sites by title, description, skills, location and date, and see what changed in a company's hiring since a date you choose."
 ---
 
 Hydrafetch keeps an index of open jobs read from company career sites and the hiring platforms companies post on. Every company is re-read every few days, so the index knows when a job opened and when it closed. Two endpoints read it:
 
-- `POST /v1/web/index/jobs/search` finds open jobs by the words in the job title, across every company.
+- `POST /v1/web/index/jobs/search` finds open jobs by the words in the title, the description or the skills a job names, across every company, best matches first.
 - `POST /v1/web/index/jobs/changes` reports what changed in specific companies' hiring since a date: what is open now, what opened, what closed, by department, seniority and location.
 
 Both answer from the index straight away, with no page fetched while you wait.
@@ -81,7 +81,7 @@ for job in jobs:
 ```
 
 <ParamField body="query" type="string" required>
-  Words that must appear in the job title, like `data engineer`. Each word matches whole words, so `engineer` also finds `engineers` and `engineering` but not `reengineer`.
+  Words to find in the job's title, description or skills, like `data engineer` or `rust`. Every word must appear. A small spelling mistake still matches, so `pyhton developer` finds Python roles, and `engineer` also finds `engineers`.
 </ParamField>
 
 <ParamField body="location" type="string">
@@ -97,7 +97,7 @@ for job in jobs:
 </ParamField>
 
 <ParamField body="limit" type="number" default="10">
-  How many jobs to return, from 1 to 100. Newest first.
+  How many jobs to return, from 1 to 100. Best matches first, with the newer job first when two match equally well.
 </ParamField>
 
 <ParamField body="includeDescriptions" type="boolean" default="false">

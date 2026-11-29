@@ -4,6 +4,18 @@ description: "What changed in the Hydrafetch API and when: new endpoints, new fi
 icon: "/icons/rocket.svg"
 ---
 
+<Update label="November 2026" tags={["Jobs"]}>
+  ## Job search reads the whole posting
+
+  `POST /v1/web/index/jobs/search` and the `jobs_search` MCP tool now match the words you give anywhere in a job: its title, its description or the skills it names. A search for `rust` finds the backend roles that ask for Rust in the description, not only the ones with Rust in the title.
+
+  - Results come best match first, with the newer job first when two match equally well
+  - A small spelling mistake still matches, so `pyhton developer` finds Python roles
+  - Every word must still appear, and the location, remote and posted-within filters work as before
+
+  See [Jobs](/endpoints/jobs).
+</Update>
+
 <Update label="November 2026" tags={["Monitors"]}>
   ## Monitors: get told when pages, sites and searches change
 

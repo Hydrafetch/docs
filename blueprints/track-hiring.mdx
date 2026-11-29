@@ -16,7 +16,7 @@ Read that page, inspect this project's stack, then build the flow end to end.
 
 Build a hiring signal pipeline using the Hydrafetch jobs index.
 
-Two calls. POST /v1/web/index/jobs/search with {query, location, remoteOnly, postedWithinDays, limit} finds open jobs by the words in the title, newest first. POST /v1/web/index/jobs/changes with {domains, since} reports, for up to 25 company websites, what is open now and what opened and closed since a date, by department, seniority and location.
+Two calls. POST /v1/web/index/jobs/search with {query, location, remoteOnly, postedWithinDays, limit} finds open jobs by the words in the title, description or skills, best matches first. POST /v1/web/index/jobs/changes with {domains, since} reports, for up to 25 company websites, what is open now and what opened and closed since a date, by department, seniority and location.
 
 Ask me before writing code:
 - Are we looking for roles across the market, watching a fixed list of companies, or both?
@@ -52,7 +52,7 @@ curl -X POST https://api.hydrafetch.com/v1/web/index/jobs/search \
   }'
 ```
 
-Each job comes back with the company, its website, the location, when it was posted, a link to the employer's own posting, and the pay range when the employer publishes one. Results are newest first.
+Each job comes back with the company, its website, the location, when it was posted, a link to the employer's own posting, and the pay range when the employer publishes one. Results come best match first.
 
 `query` matches words in the job title, and every word must appear. Search for the role, not the sentence: `data engineer` finds "Senior Data Engineer, Platform", and adding more words only narrows it.
 
