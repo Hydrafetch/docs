@@ -107,6 +107,8 @@ Then follow it in either of two ways. You can also use both.
         "completed": 42,
         "failed": 1,
         "creditsUsed": 42,
+        "offset": 0,
+        "nextOffset": null,
         "pages": [
           { "url": "https://example.com/blog/post", "status": "completed", "depth": 1, "data": { } }
         ]
@@ -114,7 +116,7 @@ Then follow it in either of two ways. You can also use both.
     }
     ```
 
-    `status` goes from `running` to `completed`, or ends as `failed` or `cancelled`. Each entry in `pages` has its own `status` and, once read, its `data`. Results stay available for 90 days after the job last changes. After that the status call answers `404`.
+    `status` goes from `running` to `completed`, or ends as `failed` or `cancelled`. Each entry in `pages` has its own `status` and, once read, its `data`. The status returns up to 500 pages at a time: when there are more, `nextOffset` says where the next ones start, so pass it back as `?offset=`. While the job runs, poll with `?limit=0` to read only the progress, then read the pages once it ends. Results stay available for 90 days after the job last changes. After that the status call answers `404`.
   </Tab>
   <Tab title="Webhook">
     Add a `webhook` when you start the job, and we call your URL as pages finish and again when the job ends. You do not need to poll.
@@ -138,7 +140,7 @@ Then follow it in either of two ways. You can also use both.
     | Event | When it is sent |
     | --- | --- |
     | `crawl.page` or `batch.page` | Each time a page finishes, with that page's `status` and `data` |
-    | `crawl.completed` or `batch.completed` | Once, when the job ends, with the full job status |
+    | `crawl.completed` or `batch.completed` | Once, when the job ends, with the job status and its first 100 pages. When there are more, `nextOffset` says where to continue with the status call |
 
     <ParamField body="webhook.url" type="string" required>
       Where we send events. It must be a **public** http or https address. Private, loopback and link-local addresses are refused with `400`.

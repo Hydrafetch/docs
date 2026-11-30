@@ -135,7 +135,15 @@ To read the whole site from a deeper starting page, set `crawlEntireDomain`:
 
 ## Getting the results
 
-Poll `GET /v1/web/crawl/{id}` for progress and each finished page. Results stay available for 90 days after the crawl last changes. After that the call answers `404`.
+Poll `GET /v1/web/crawl/{id}` for progress and each finished page. It returns up to 500 pages at a time: when there are more, `nextOffset` says where the next ones start, so pass it back as `offset`. While a crawl runs, poll with `limit=0` to read only the progress, then read the pages once it ends. The SDKs do this for you. Results stay available for 90 days after the crawl last changes. After that the call answers `404`.
+
+<ParamField query="offset" type="number">
+  Position of the first page to return. `0` by default.
+</ParamField>
+
+<ParamField query="limit" type="number">
+  How many pages to return, from `0` to `500`. `500` by default. `0` returns only the progress, with no pages.
+</ParamField>
 
 ```bash
 curl https://api.hydrafetch.com/v1/web/crawl/019f3c09-6fae-740f-9257-10c2b6af7f43 \
@@ -153,6 +161,8 @@ curl https://api.hydrafetch.com/v1/web/crawl/019f3c09-6fae-740f-9257-10c2b6af7f4
     "completed": 42,
     "failed": 1,
     "creditsUsed": 42,
+    "offset": 0,
+    "nextOffset": null,
     "pages": [
       {
         "url": "https://example.com/blog/post",
@@ -179,6 +189,8 @@ curl https://api.hydrafetch.com/v1/web/crawl/019f3c09-6fae-740f-9257-10c2b6af7f4
 <ResponseField name="data.completed" type="number">Pages read so far.</ResponseField>
 <ResponseField name="data.failed" type="number">Pages that could not be read.</ResponseField>
 <ResponseField name="data.creditsUsed" type="number">Credits used so far, 1 per page read.</ResponseField>
+<ResponseField name="data.offset" type="number">Position of the first page in this response.</ResponseField>
+<ResponseField name="data.nextOffset" type="number | null">Pass this as `offset` to read the next pages. `null` once every page has been returned.</ResponseField>
 <ResponseField name="data.pages" type="object[]">
   Each page with its `url`, `status` (`queued`, `running`, `completed` or `failed`), `depth`, `discoveredVia` and `data` once it is read. A failed page also has `error`, an `errorCode` and `retryable`, which says whether asking again could help. `requestedUrl` is the URL as you gave it, and appears only when it differs from `url` after we normalised it.
 

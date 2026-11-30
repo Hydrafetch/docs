@@ -4,6 +4,19 @@ description: "What changed in the Hydrafetch API and when: new endpoints, new fi
 icon: "/icons/rocket.svg"
 ---
 
+<Update label="November 2026" tags={["Crawl", "Batch"]}>
+  ## Crawl and batch status in pages
+
+  `GET /v1/web/crawl/{id}` and `GET /v1/web/batch/{id}` now return up to 500 pages at a time, so a 25,000-URL batch no longer comes back as one enormous answer.
+
+  - `offset` and `limit` choose which pages come back, and `nextOffset` says where the next ones start, or is `null` once every page has been returned
+  - `limit=0` returns only the progress, which is all a poll needs while the job runs
+  - The `completed` webhook carries the job status and its first 100 pages; read the rest from the status call
+  - Crawls hold at most 500 pages, so a crawl still comes back whole. The SDKs' wait helpers poll the progress and collect every page for you
+
+  See [Crawl](/endpoints/crawl#getting-the-results).
+</Update>
+
 <Update label="November 2026" tags={["Jobs"]}>
   ## Job search reads the whole posting
 
