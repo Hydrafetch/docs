@@ -93,7 +93,7 @@ for job in jobs:
 </ParamField>
 
 <ParamField body="postedWithinDays" type="number">
-  Only jobs posted in the last N days, from 1 to 365. Jobs without a posted date count from when we first saw them.
+  Only jobs posted in the last N days, from 1 to 365. A job the board gives no date for counts from when it appeared on a board we were already reading, and is left out when it was already listed the first time we read the company.
 </ParamField>
 
 <ParamField body="limit" type="number" default="10">
