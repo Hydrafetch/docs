@@ -1,0 +1,244 @@
+---
+title: "Companies API: enrich, search and match companies"
+sidebarTitle: "Companies"
+description: "Look up a company by its domain or LinkedIn page, search companies by industry, country, size and founding year, and match a company name to the companies it most likely is."
+---
+
+Hydrafetch keeps an index of companies: their names, description, industry, headquarters, size, founding year, listing and social profiles, each field with where it came from and when it was last seen. Three endpoints read it:
+
+- `GET /v1/web/companies/enrich` returns one company by its domain or LinkedIn page.
+- `POST /v1/web/companies/search` finds companies by words in their name or description and filters them by headquarters country, industry, employee count, founding year and NAICS code.
+- `POST /v1/web/companies/resolve` turns a company name, with any domain, country or LinkedIn page you have, into the companies it most likely is, best first.
+
+Search and match answer from the index straight away. Enrich does too for a company we hold; for one we have never seen, it reads the company's site while you wait and fills in the rest over the following hours.
+
+## When to use it
+
+- You have a list of domains from signups or a CRM and want each company's industry, size and headquarters.
+- You are building a lead list of companies that fit a profile, like software companies in Germany with 51 to 200 people founded after 2015.
+- You have company names from a spreadsheet or a form and need to know which real company each one is.
+- You keep your own copy of the index and want only what changed since your last sync.
+
+For a company's logos and colours, use [Brand](/concepts/brand). For its open jobs, use [Jobs](/endpoints/jobs).
+
+## Enrich a company
+
+```bash cURL
+curl "https://api.hydrafetch.com/v1/web/companies/enrich?domain=stripe.com" \
+  -H "X-API-Key: hf_your_key_here"
+```
+
+```json
+{
+  "data": {
+    "company": {
+      "id": "019a4f3c-7d2e-7b10-9c41-5e2a8f0d1b6a",
+      "domain": "stripe.com",
+      "domains": ["stripe.com", "stripe.dev"],
+      "name": "Stripe",
+      "legalName": "Stripe, Inc.",
+      "aliases": [],
+      "description": "Financial infrastructure for the internet.",
+      "tagline": null,
+      "industryGroup": "Financial Services",
+      "industrySubTags": ["payments"],
+      "naics": {
+        "code": "522320",
+        "title": "Financial Transactions Processing, Reserve, and Clearinghouse Activities",
+        "level": "national_industry",
+        "sector": { "code": "52", "title": "Finance and Insurance" },
+        "confidence": 0.9
+      },
+      "headquarters": { "city": "South San Francisco", "region": "California", "country": "US" },
+      "employeeCountBucket": "5001-10000",
+      "foundedYear": 2010,
+      "operatingStatus": "active",
+      "businessModel": "b2b",
+      "isListed": false,
+      "stockTicker": null,
+      "stockExchange": null,
+      "linkedinUrl": "https://www.linkedin.com/company/stripe/",
+      "socials": [{ "platform": "x", "url": "https://x.com/stripe", "handle": "stripe" }],
+      "sources": {
+        "name": { "source": "company_website", "seenAt": "2026-11-28T09:41:00.000Z" },
+        "industryGroup": { "source": "public_profile", "seenAt": "2026-11-20T06:12:00.000Z" },
+        "hqCountry": { "source": "public_profile", "seenAt": "2026-11-20T06:12:00.000Z" }
+      },
+      "updatedAt": "2026-12-01T10:14:03.000Z"
+    },
+    "enriching": false
+  }
+}
+```
+
+<ParamField query="domain" type="string">
+  The company domain. A full URL works too, and any domain the company has used finds it. Give this or `linkedin`.
+</ParamField>
+
+<ParamField query="linkedin" type="string">
+  The company's LinkedIn page, like `https://www.linkedin.com/company/stripe/`. Give this or `domain`.
+</ParamField>
+
+`enriching` is `true` when we had never seen the company, or had not read its site yet: the answer has what we could read now, and asking again later returns a fuller record. A company we cannot find returns `data: null` and costs nothing.
+
+### Where each field came from
+
+`sources` names, for each field we hold, the kind of place it came from and when it was last seen there:
+
+| Source | Meaning |
+| --- | --- |
+| `company_website` | The company says it on its own site. |
+| `public_profile` | A public profile of the company. |
+| `public_filing` | A public registry filing. |
+| `open_data` | An open knowledge base. |
+| `web_mentions` | Independent pages that agree on it. |
+| `estimate` | We worked it out rather than read it. |
+| `reviewed` | A person checked it. |
+| `earlier_record` | A record we held before this one. |
+
+## Search companies
+
+```bash cURL
+curl -X POST https://api.hydrafetch.com/v1/web/companies/search \
+  -H "X-API-Key: hf_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "payroll",
+    "countries": ["DE", "AT"],
+    "industryGroups": ["Software Development"],
+    "employeeCountBuckets": ["11-50", "51-200"],
+    "foundedYearMin": 2015,
+    "limit": 50,
+    "includeTotal": true
+  }'
+```
+
+```json
+{
+  "data": {
+    "results": [{ "id": "019a4f3c-…", "domain": "acme.de", "name": "Acme", "…": "…" }],
+    "nextCursor": "eyJvIjo1MH0",
+    "total": 184,
+    "totalIsLowerBound": false
+  }
+}
+```
+
+Each result is a full company, the same shape enrich returns.
+
+<ParamField body="query" type="string">
+  Words to find in the company name, the other names it goes by, its domain or its description. Leave it out to list every company that matches the filters.
+</ParamField>
+
+<ParamField body="domain" type="string">
+  Only the company at this domain, matching its main domain or any domain it has used.
+</ParamField>
+
+<ParamField body="countries" type="string[]">
+  Headquarters countries as two-letter ISO 3166 codes, any of them. `unknown` matches companies with no country on file.
+</ParamField>
+
+<ParamField body="industryGroups" type="string[]">
+  Industry labels, any of them, matched without regard to case. The labels are the ones LinkedIn uses, like `Software Development` or `Financial Services`. `unknown` matches companies with no industry on file.
+</ParamField>
+
+<ParamField body="employeeCountBuckets" type="string[]">
+  Any of `1-10`, `11-50`, `51-200`, `201-500`, `501-1000`, `1001-5000`, `5001-10000`, `10001+`. `unknown` matches companies with no headcount on file.
+</ParamField>
+
+<ParamField body="naicsCode" type="string">
+  A NAICS 2022 code. It matches the code and everything beneath it, so `51` also returns `5132`. The sector ranges `31-33`, `44-45` and `48-49` work too, and `unknown` matches companies with no code.
+</ParamField>
+
+<ParamField body="foundedYearMin" type="number">
+  Founded in or after this year.
+</ParamField>
+
+<ParamField body="foundedYearMax" type="number">
+  Founded in or before this year.
+</ParamField>
+
+<ParamField body="since" type="string">
+  Only companies whose record changed on or after this date, like `2026-11-01`.
+</ParamField>
+
+<ParamField body="cursor" type="string">
+  The `nextCursor` from the previous page. Send the same filters with it.
+</ParamField>
+
+<ParamField body="limit" type="number" default="20">
+  Companies per page, up to 100.
+</ParamField>
+
+<ParamField body="includeTotal" type="boolean" default="false">
+  Also return `total`, the number of companies that match across all pages. It is free. Above 10,000 we stop counting and set `totalIsLowerBound`.
+</ParamField>
+
+An unrecognised country code or industry label is refused with a `400` that names it, rather than quietly matching nothing.
+
+### Paging and keeping a copy in sync
+
+Without a `query`, results come in the order their records last changed, oldest first, and the cursor pages through any number of them. To keep your own copy current, page through everything once, then on each sync send `since` set to when you last started and page until `nextCursor` is `null`.
+
+With a `query`, results come best match first and paging stops after 10,000.
+
+## Match a company name
+
+```bash cURL
+curl -X POST https://api.hydrafetch.com/v1/web/companies/resolve \
+  -H "X-API-Key: hf_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Stripe", "country": "US" }'
+```
+
+```json
+{
+  "data": {
+    "candidates": [
+      { "company": { "domain": "stripe.com", "name": "Stripe", "…": "…" }, "score": 1, "matchedOn": ["name", "country"] }
+    ]
+  }
+}
+```
+
+<ParamField body="name" type="string" required>
+  The company name as you have it.
+</ParamField>
+
+<ParamField body="domain" type="string">
+  A domain you believe is theirs. A company holding it ranks first.
+</ParamField>
+
+<ParamField body="country" type="string">
+  The headquarters country you expect, as a two-letter code. A match raises a candidate, a different country lowers it.
+</ParamField>
+
+<ParamField body="linkedin" type="string">
+  A LinkedIn page you believe is theirs. A company holding it ranks first.
+</ParamField>
+
+You get up to five candidates, best first. `score` runs from 0 to 1, and `matchedOn` says why: `domain`, `linkedin`, `name`, `alias` (another name the company goes by), `partial_name` and `country`. A name that matches nothing returns an empty list and costs nothing.
+
+## How fresh it is
+
+Each company is re-read from its own site and from public sources on a rolling schedule, and `sources` shows when each field was last seen. `updatedAt` is when the record last changed.
+
+## Billing
+
+<ParamField path="Enrich" type="5 credits">
+  Per company found. A company we cannot find is free.
+</ParamField>
+
+<ParamField path="Search" type="1 credit per company returned">
+  The total count is free, and so is a search with no results.
+</ParamField>
+
+<ParamField path="Match" type="1 credit">
+  Per call that returns at least one candidate.
+</ParamField>
+
+## Related
+
+- [Brand](/concepts/brand) for logos, colours and fonts.
+- [Jobs](/endpoints/jobs) for what a company is hiring for.
+- [Credits](/concepts/credits) for how credits work.
