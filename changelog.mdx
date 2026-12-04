@@ -4,6 +4,19 @@ description: "What changed in the Hydrafetch API and when: new endpoints, new fi
 icon: "/icons/rocket.svg"
 ---
 
+<Update label="December 2026" tags={["Investors"]}>
+  ## Investors API
+
+  Three new endpoints read our index of investors: investment firms and funds, and companies that also invest, with the companies each one backed from the funding rounds we know of.
+
+  - `POST /v1/web/investors/search` finds investors by name or domain and filters them by type, the stages they back, headquarters country, how recently they invested and how many companies they backed, sorted by portfolio size or latest round if you like. 1 credit per investor returned
+  - `GET /v1/web/investors/{id}` returns one investor with a summary of its portfolio. 1 credit
+  - `GET /v1/web/investors/{id}/portfolio` lists the companies an investor backed, most recent round first, with rounds, stages and dates. 1 credit per 10 companies
+  - The MCP server gains `investor_search` and `investor`
+
+  See [Investors](/endpoints/investors).
+</Update>
+
 <Update label="November 2026" tags={["Crawl", "Batch"]}>
   ## Crawl and batch status in pages
 

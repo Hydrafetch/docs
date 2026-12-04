@@ -1,0 +1,205 @@
+---
+title: "Investors API: search investors and read their portfolios"
+sidebarTitle: "Investors"
+description: "Search investment firms and companies that invest by type, the stages they back, country, how recently they invested and how many companies they backed, then read any investor's portfolio."
+---
+
+Hydrafetch keeps an index of investors: investment firms and funds, and operating companies that also invest. Each one comes with its type, headquarters, the stages it backs and a summary of the companies it backed, built from the funding rounds we know of. Three endpoints read it:
+
+- `POST /v1/web/investors/search` finds investors by name or domain and filters them by type, the stages they back, headquarters country, how recently they invested and how many companies they backed.
+- `GET /v1/web/investors/{id}` returns one investor with a summary of its portfolio.
+- `GET /v1/web/investors/{id}/portfolio` lists the companies an investor backed, most recent round first.
+
+All three answer from the index straight away.
+
+## When to use it
+
+- You are building a list of investors to approach, like seed funds in India that backed a round this year.
+- You want the most active investors at a stage, sorted by how many companies they backed or by their latest round.
+- You have an investor and want every company it backed, with the stages and dates.
+- You keep your own copy of the index and want only what changed since your last sync.
+
+For a portfolio company's own record, use [Companies](/endpoints/companies).
+
+## Search investors
+
+```bash cURL
+curl -X POST https://api.hydrafetch.com/v1/web/investors/search \
+  -H "X-API-Key: hf_your_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "types": ["vc"],
+    "stages": ["seed"],
+    "countries": ["IN"],
+    "lastInvestedAfter": "2026-01-01",
+    "sort": "portfolioSize",
+    "limit": 20,
+    "includeTotal": true
+  }'
+```
+
+```json
+{
+  "data": {
+    "results": [
+      {
+        "id": "019a5b21-4c8e-7d30-a1f2-6e9b0c3d7a14",
+        "kind": "investor",
+        "name": "Acme Ventures",
+        "aliases": ["Acme Ventures Fund"],
+        "type": "vc",
+        "domain": "acme.vc",
+        "description": "Seed and series A investor in software companies.",
+        "headquarters": { "city": "Bengaluru", "region": "Karnataka", "country": "IN" },
+        "foundedYear": 2012,
+        "linkedinUrl": "https://www.linkedin.com/company/acme-ventures/",
+        "portfolio": {
+          "companies": 214,
+          "stages": ["pre-seed", "seed", "series-a"],
+          "firstInvestedAt": "2013-04-02T00:00:00.000Z",
+          "lastInvestedAt": "2026-11-28T00:00:00.000Z"
+        },
+        "updatedAt": "2026-12-04T15:23:39.552Z"
+      }
+    ],
+    "nextCursor": "eyJzIjoicG9ydGZvbGlvU2l6ZSIsImEiOlsyMTQs…",
+    "total": 96,
+    "totalIsLowerBound": false
+  }
+}
+```
+
+`kind` is `investor` for an investment firm or fund, and `company` for an operating company that also invests, like a corporate venture arm or an accelerator that runs as a company. Every result is the same shape the single-investor call returns.
+
+<ParamField body="query" type="string">
+  Words to find in the investor name, the other names it goes by, or its domain. Leave it out to list every investor that matches the filters.
+</ParamField>
+
+<ParamField body="domain" type="string">
+  Only the investor at this domain.
+</ParamField>
+
+<ParamField body="types" type="string[]">
+  Any of `vc`, `pe`, `cvc`, `growth`, `family_office`, `accelerator`, `syndicate`, `angel_network`, `angel`, `other`.
+</ParamField>
+
+<ParamField body="stages" type="string[]">
+  Stages the investor has backed rounds at, any of them, like `pre-seed`, `seed`, `series-a`, `series-b` or `growth`.
+</ParamField>
+
+<ParamField body="countries" type="string[]">
+  Headquarters countries as two-letter ISO 3166 codes, any of them.
+</ParamField>
+
+<ParamField body="lastInvestedAfter" type="string">
+  Only investors whose most recent round we know of is on or after this date, like `2026-01-01`.
+</ParamField>
+
+<ParamField body="minPortfolioSize" type="number">
+  Only investors that backed at least this many companies.
+</ParamField>
+
+<ParamField body="sort" type="string" default="changed">
+  `changed` lists records oldest change first, the order to page the whole index in. `portfolioSize` puts the investors that backed the most companies first. `lastInvested` puts the most recent round first. With a `query`, results rank by relevance first.
+</ParamField>
+
+<ParamField body="since" type="string">
+  Only investors whose record changed on or after this date, like `2026-11-01`.
+</ParamField>
+
+<ParamField body="cursor" type="string">
+  The `nextCursor` from the previous page. Send the same filters and sort with it.
+</ParamField>
+
+<ParamField body="limit" type="number" default="20">
+  Investors per page, up to 100.
+</ParamField>
+
+<ParamField body="includeTotal" type="boolean" default="false">
+  Also return `total`, the number of investors that match across all pages. It is free. Above 10,000 we stop counting and set `totalIsLowerBound`.
+</ParamField>
+
+An unrecognised country code or investor type is refused with a `400` rather than quietly matching nothing.
+
+### Paging and keeping a copy in sync
+
+Without a `query`, the cursor pages through any number of results in the order you sort by. To keep your own copy current, page through everything once with the default sort, then on each sync send `since` set to when you last started and page until `nextCursor` is `null`.
+
+With a `query`, results come best match first and paging stops after 10,000. A cursor belongs to the search that made it: sending it with a different sort is refused.
+
+## Get an investor
+
+```bash cURL
+curl "https://api.hydrafetch.com/v1/web/investors/019a5b21-4c8e-7d30-a1f2-6e9b0c3d7a14" \
+  -H "X-API-Key: hf_your_key_here"
+```
+
+```json
+{
+  "data": {
+    "investor": { "id": "019a5b21-4c8e-7d30-a1f2-6e9b0c3d7a14", "kind": "investor", "name": "Acme Ventures", "…": "…" }
+  }
+}
+```
+
+Use the `id` from search. An id that was merged into another investor answers with that investor, so an id you stored earlier keeps working. An id we do not hold returns `"data": null` and costs nothing.
+
+## List a portfolio
+
+```bash cURL
+curl "https://api.hydrafetch.com/v1/web/investors/019a5b21-4c8e-7d30-a1f2-6e9b0c3d7a14/portfolio?limit=10" \
+  -H "X-API-Key: hf_your_key_here"
+```
+
+```json
+{
+  "data": {
+    "companies": [
+      {
+        "company": { "id": "019a6c02-9f1d-7e45-b8a3-2d4c6e8f0b29", "name": "Northwind", "domain": "northwind.ai" },
+        "rounds": 2,
+        "stages": ["seed", "series-a"],
+        "firstInvestedAt": "2024-05-27T00:00:00.000Z",
+        "lastInvestedAt": "2026-03-03T00:00:00.000Z"
+      }
+    ],
+    "nextCursor": "eyJvIjoxMH0",
+    "total": 214
+  }
+}
+```
+
+Companies come most recent round first. `rounds` counts the rounds of that company the investor took part in. For a company's full record, look it up by its `domain` in [Companies](/endpoints/companies).
+
+<ParamField query="cursor" type="string">
+  The `nextCursor` from the previous page.
+</ParamField>
+
+<ParamField query="limit" type="number" default="10">
+  Companies per page, up to 50.
+</ParamField>
+
+## How fresh it is
+
+A new funding round reaches the investors in it shortly after we learn of it, and a round we later correct, merge with another report of the same round, or retract is corrected here too. `updatedAt` is when the investor record last changed.
+
+## Billing
+
+<ParamField path="Search" type="1 credit per investor returned">
+  The total count is free, and so is a search with no results.
+</ParamField>
+
+<ParamField path="Get" type="1 credit">
+  Per investor found. An id we do not hold is free.
+</ParamField>
+
+<ParamField path="Portfolio" type="1 credit per 10 companies returned">
+  An id we do not hold is free.
+</ParamField>
+
+In the MCP server, `investor_search` costs the same as search, and `investor` returns an investor with its 10 most recent portfolio companies for up to 2 credits.
+
+## Related
+
+- [Companies](/endpoints/companies) for the companies investors back.
+- [Credits](/concepts/credits) for how credits work.

@@ -89,7 +89,8 @@
             "icon": "/icons/database.svg",
             "pages": [
               "endpoints/jobs",
-              "endpoints/companies"
+              "endpoints/companies",
+              "endpoints/investors"
             ]
           },
           {
